@@ -52,10 +52,12 @@ public class Demo {
         }
         System.out.println();
 
-        // Print all variables that are declared but not used (including unused parameters)
+        // Print all variables that are declared but not used (including unused
+        // parameters)
         System.out.println("Unused variables/parameters:");
         for (IRFunction function : program.functions) {
-            // IROperand objects are not shared between instructions/parameter list/variable list
+            // IROperand objects are not shared between instructions/parameter list/variable
+            // list
             // They should be compared using their names
             Set<String> vars = new HashSet<>();
             // Parameters are not included in the variable list
