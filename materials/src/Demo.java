@@ -3,6 +3,7 @@ import ir.datatype.IRArrayType;
 import ir.datatype.IRIntType;
 import ir.datatype.IRType;
 import ir.operand.IRConstantOperand;
+import ir.operand.IRLabelOperand;
 import ir.operand.IROperand;
 import ir.operand.IRVariableOperand;
 
@@ -25,11 +26,29 @@ public class Demo {
         // Print all instructions that stores a constant to an array
         System.out.println("Instructions that stores a constant to an array:");
         for (IRFunction function : program.functions) {
+            System.out.println("Function " + function.name + ":");
+            CFG test = new CFG(function);
+            System.out.println("Connections: ");
+            test.printConnections();
             for (IRInstruction instruction : function.instructions) {
+                if (instruction.opCode == IRInstruction.OpCode.BREQ || 
+                        instruction.opCode == IRInstruction.OpCode.BRNEQ ||
+                        instruction.opCode == IRInstruction.OpCode.BRLT ||
+                        instruction.opCode == IRInstruction.OpCode.BRGT ||
+                        instruction.opCode == IRInstruction.OpCode.BRGEQ) {
+                    //System.out.print(String.format("Line %d\n", instruction.irLineNumber));
+                    //System.out.print(String.format("OpCode %s\n", instruction.opCode.toString()));
+                    //System.out.print(String.format("Operands %s\n", Arrays.toString(instruction.operands)));
+                    if (instruction.operands[0] instanceof IRLabelOperand) {
+                        //System.out.print(String.format("Label %s\n", instruction.operands[0].toString()));
+                        //irPrinter.printInstruction(instruction);
+                        //System.out.println("\n");
+                    }
+                }
                 if (instruction.opCode == IRInstruction.OpCode.ARRAY_STORE) {
-                    if (instruction.operands[0] instanceof IRConstantOperand) {
-                        System.out.print(String.format("Line %d:", instruction.irLineNumber));
-                        irPrinter.printInstruction(instruction);
+                    if (instruction.operands[0] instanceof IRLabelOperand) {
+                        //System.out.print(String.format("Line %d:", instruction.irLineNumber));
+                        //irPrinter.printInstruction(instruction);
                     }
                 }
             }
