@@ -28,9 +28,10 @@ public class CFG {
             OpCode.ADD, OpCode.SUB, OpCode.MULT, OpCode.DIV, OpCode.AND, OpCode.OR,
             OpCode.ARRAY_LOAD);
     public EnumSet<OpCode> branch_inst = EnumSet.of(
-            OpCode.BREQ, OpCode.BRNEQ, OpCode.BRLT, OpCode.BRGT, OpCode.BRGEQ);
+            OpCode.BREQ, OpCode.BRNEQ, OpCode.BRLT, OpCode.BRGT, OpCode.BRGEQ, OpCode.GOTO);
     Block entry;
     Block end;
+    public int startLine;
 
     // Constructor for CFG
     public CFG(IRFunction function) {
@@ -41,9 +42,13 @@ public class CFG {
         successors = new HashMap<>();
         predecessors = new HashMap<>();
         connectEdges();
+        startLine = Integer.MAX_VALUE;
+        for (IRInstruction inst : function.instructions) {
+            startLine = Math.min(inst.irLineNumber, startLine);
+        }
     }
 
-    public Set<IRInstruction> markingAlgorithm() {
+    public ArrayList<IRInstruction> markingAlgorithm() {
         Set<IRInstruction> marked = new LinkedHashSet<>();
         ArrayDeque<IRInstruction> worklist = new ArrayDeque<>();
 
@@ -60,17 +65,22 @@ public class CFG {
                 }
             }
         }
-        /*
-         * // Goes through worklist and determines which def reaches the operand
-         * while (!worklist.isEmpty()) {
-         * IRInstruction popped = worklist.removeFirst();
-         * for (int i = 0; i < popped.operands.length; i++) {
-         *
-         * }
-         * popped.operands
-         * }
-         */
-        return marked;
+        // Goes through worklist and determines which def reaches the operand
+        while (!worklist.isEmpty()) {
+            IRInstruction popped = worklist.removeFirst();
+            // System.out.printf("inst line: %d block end line: %d\n", popped.irLineNumber,
+            // whichBlockFinder(popped).endLine);
+            Set<IRInstruction> val = findReachDefinitions(whichBlockFinder(popped), popped);
+            for (IRInstruction curInst : val) {
+                if (!marked.contains(curInst)) {
+                    marked.add(curInst);
+                    worklist.addLast(curInst);
+                }
+            }
+        }
+        ArrayList<IRInstruction> output = cleanup(marked);
+
+        return output;
     }
 
     // Adds all instructions that are marked to a list
@@ -260,7 +270,7 @@ public class CFG {
             Block block = blocks.get(i);
             List<Integer> lines = new ArrayList<>(block.instructions.keySet());
             for (int j = 0; j < lines.size(); j++) {
-                if (block.instructions.get(j) == instruction) {
+                if (block.instructions.get(lines.get(j)) == instruction) {
                     return block;
                 }
             }
@@ -269,22 +279,52 @@ public class CFG {
     }
 
     private Set<IRInstruction> findReachDefinitions(Block block, IRInstruction inst) {
-        Set<IRInstruction> output = new TreeSet();
-        for (int i = inst.irLineNumber - 1; i >= block.startLine; i--) {
-            IRInstruction curInst = block.instructions.get(i);
-            if (assign_inst.contains(curInst.opCode)) {
-                for (int j = 1; j < inst.operands.length; j++) {
-                    if (((IRVariableOperand) curInst.operands[0]).getName().equals(inst.operands[j])) {
-                        output.add(curInst);
-                        return output;
+        Set<IRInstruction> output = new TreeSet<>(Comparator
+                .comparingInt((IRInstruction ir) -> ir.irLineNumber)
+                .thenComparingInt(System::identityHashCode));
+        if (branch_inst.contains(inst.opCode)) {
+            output.add(instructions.get(labelFinder(instructions, inst.operands[0]) - startLine));
+        }
+        for (int j = 1; j < inst.operands.length; j++) {
+            boolean found = false;
+            for (int i = inst.irLineNumber - 1; i >= block.startLine; i--) {
+                IRInstruction curInst = block.instructions.get(i);
+                // System.out.printf("%s \n", curInst.irLineNumber);
+                if (assign_inst.contains(curInst.opCode)) {
+                    if (inst.operands[j] instanceof IRVariableOperand) {
+                        IRVariableOperand ori_operand = (IRVariableOperand) inst.operands[j];
+                        // operand[0] does not exist for these instructions
+
+                        if (curInst.opCode.equals(OpCode.LABEL) && curInst.opCode.equals(OpCode.CALL)) {
+                            continue;
+                        }
+
+                        // System.out.printf("%d %s %s\n", curInst.irLineNumber,
+                        // curInst.operands[0].toString(),
+                        // curInst.operands[0].getClass().getName());
+                        if (((IRVariableOperand) curInst.operands[0]).getName().equals(ori_operand.getName())) {
+                            output.add(curInst);
+                            found = true;
+                            break;
+                        }
                     }
+
                 }
             }
+            if (!found && inst.operands[j] instanceof IRVariableOperand) {
+                IRVariableOperand curOperand = (IRVariableOperand) inst.operands[j];
+                if (block.In.containsKey(curOperand.getName())) {
+                    output.addAll(block.In.get(curOperand.getName()));
+                }
+            }
+
         }
-        for (int i = 1; i < inst.operands.length; i++) {
-            IRVariableOperand curOperand = (IRVariableOperand) inst.operands[i];
-            output.addAll(block.In.get(curOperand.getName()));
+
+        // System.out.printf("\nMarked: ");
+        for (IRInstruction instPrint : output) {
+            System.out.printf("%d, ", instPrint.irLineNumber);
         }
+        System.out.println();
         return output;
     }
 

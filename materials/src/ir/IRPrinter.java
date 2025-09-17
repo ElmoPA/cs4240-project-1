@@ -56,7 +56,7 @@ public class IRPrinter {
             if (paramNames.contains(variable.getName()))
                 continue;
             if (variable.type instanceof IRArrayType) {
-                IRArrayType arrayType = (IRArrayType)variable.type;
+                IRArrayType arrayType = (IRArrayType) variable.type;
                 if (arrayType.getElementType() == IRIntType.get())
                     intList.add(String.format("%s[%d]", variable.getName(), arrayType.getSize()));
                 else
